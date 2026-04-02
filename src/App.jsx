@@ -5,10 +5,10 @@ import Signup from './pages/Signup';
 import Home from './pages/Home';
 import MyBots from './pages/MyBots';
 import AllBots from './pages/AllBots';
-import ChatPage from './pages/ChatPage'; // Ensure this matches your filename
+import Trending from './pages/Trending'; // 1. Import the Trending page
+import ChatPage from './pages/ChatPage'; 
 import Settings from './pages/Settings';
-// import Trending from './pages/Trending'; // Uncomment if file exists
-// import Chats from './pages/Chats'; // This is usually a "List of all active chats"
+import Chats from './pages/Chats'; 
 
 function App() {
   return (
@@ -23,15 +23,16 @@ function App() {
           <Route path="/home" element={<Home />} />
           <Route path="/my-bots" element={<MyBots />} />
           <Route path="/all-bots" element={<AllBots />} />
+          
+          {/* 2. Added the Trending route here */}
+          <Route path="/trending" element={<Trending />} />
+
+          <Route path="/chats" element={<Chats />} />
 
           {/* THE CHAT ROUTE */}
-          {/* This matches the navigate(`/chat/${botId}`) call in MyBots.jsx */}
           <Route path="/chat/:botId" element={<ChatPage />} />
 
           <Route path="/settings" element={<Settings />} />
-
-          {/* Optional: Add Trending back if you have the file */}
-          {/* <Route path="/trending" element={<Trending />} /> */}
         </Route>
 
         {/* Redirect Root to Login */}

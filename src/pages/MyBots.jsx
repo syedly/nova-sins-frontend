@@ -1,12 +1,21 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import api from '../utils/api';
 import { useNavigate } from 'react-router-dom';
-import { Bot, MessageSquare, Plus, Trash2, UserMinus } from 'lucide-react';
+import { Bot, MessageSquare, Plus, UserMinus, X, Sparkles, Globe, Lock } from 'lucide-react';
 
 const MyBots = () => {
     const [bots, setBots] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    
+    // Form State for New Bot
+    const [formData, setFormData] = useState({
+        name: '',
+        personality: '',
+        is_public: true
+    });
+
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -16,129 +25,158 @@ const MyBots = () => {
     const fetchMyBots = async () => {
         try {
             setLoading(true);
-            // Ensure the slash is at the end to avoid Django 500/redirect errors
             const response = await api.get('/api/my-bots/');
             setBots(response.data);
-            setError('');
         } catch (err) {
-            console.error('Error fetching bots:', err);
-            if (err.response?.status === 401) {
-                setError('Session expired. Please log in again.');
-                navigate('/login');
-            } else {
-                setError('Failed to load your bots.');
-            }
+            if (err.response?.status === 401) navigate('/login');
+            else setError('Failed to load your fleet.');
         } finally {
             setLoading(false);
         }
     };
 
+    const handleCreateBot = async (e) => {
+        e.preventDefault();
+        try {
+            const response = await api.post('/api/my-bots/', formData);
+            setBots([response.data, ...bots]); // Add new bot to top of list
+            setIsModalOpen(false); // Close Modal
+            setFormData({ name: '', personality: '', is_public: true }); // Reset form
+        } catch (err) {
+            alert('Error creating bot. Please check your inputs.');
+        }
+    };
+
     const handleUnsubscribe = async (botId) => {
-        if (!window.confirm('Are you sure you want to unsubscribe from this bot?')) return;
+        if (!window.confirm('Decommission this bot?')) return;
         try {
             await api.post(`/api/unsubscribe/${botId}/`);
             setBots(bots.filter(bot => bot.id !== botId));
-            alert('Unsubscribed successfully');
         } catch (err) {
-            console.error('Unsubscribe error:', err);
             alert('Failed to unsubscribe.');
         }
     };
 
-    const handleChat = (botId) => {
-        navigate(`/chat/${botId}`);
-    };
-
-    if (loading) {
-        return (
-            <div style={{ padding: '3rem', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
-                <div style={{ textAlign: 'center' }}>
-                    <div className="spinner" style={{ marginBottom: '1rem' }}></div>
-                    <p style={{ color: '#94a3b8' }}>Scanning your bot fleet...</p>
-                </div>
-            </div>
-        );
-    }
+    if (loading) return <div className="loading-screen">Scanning network...</div>;
 
     return (
-        <div style={{ padding: '3rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+        <div style={{ padding: '3rem', position: 'relative' }}>
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3rem' }}>
                 <div>
-                    <h1 className="gradient-text" style={{ fontSize: '2.5rem', fontWeight: 800, margin: 0 }}>My Bots</h1>
-                    <p style={{ color: '#94a3b8', margin: '0.5rem 0 0 0' }}>Your personal AI companions and tools.</p>
+                    <h1 className="gradient-text" style={{ fontSize: '3rem', fontWeight: 900 }}>My Fleet</h1>
+                    <p style={{ color: '#94a3b8' }}>Manage and deploy your personal AI entities.</p>
                 </div>
-                <button onClick={() => navigate('/create-bot')} className="primary-btn" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Plus size={20} />
-                    Create New Bot
+                <button onClick={() => setIsModalOpen(true)} className="primary-btn" style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '1rem 2rem' }}>
+                    <Plus size={20} /> Deploy New Bot
                 </button>
             </div>
 
-            {error && (
-                <div className="glass" style={{ padding: '1.5rem', marginBottom: '2rem', border: '1px solid rgba(239, 68, 68, 0.2)', color: '#ef4444' }}>
-                    {error}
-                </div>
-            )}
+            {/* Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '2rem' }}>
+                {bots.map((bot) => (
+                    <div key={bot.id} className="glass card-hover" style={{ padding: '2rem', borderRadius: '2rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+                            <div style={{ background: 'rgba(96, 165, 250, 0.1)', padding: '0.8rem', borderRadius: '1rem' }}>
+                                <Bot size={24} style={{ color: '#60a5fa' }} />
+                            </div>
+                            <span style={{ 
+                                fontSize: '0.7rem', 
+                                background: bot.is_public ? 'rgba(34, 197, 94, 0.1)' : 'rgba(255, 255, 255, 0.05)', 
+                                color: bot.is_public ? '#4ade80' : '#94a3b8',
+                                padding: '0.4rem 0.8rem', 
+                                borderRadius: '2rem',
+                                border: `1px solid ${bot.is_public ? '#22c55e44' : '#ffffff22'}`,
+                                textTransform: 'uppercase',
+                                fontWeight: 700
+                            }}>
+                                {bot.is_public ? 'Public' : 'Private'}
+                            </span>
+                        </div>
+                        <h3 style={{ color: 'white', fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.5rem' }}>{bot.name}</h3>
+                        <p style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: '1.6', height: '3rem', overflow: 'hidden', marginBottom: '2rem' }}>
+                            {bot.personality}
+                        </p>
+                        <div style={{ display: 'flex', gap: '1rem' }}>
+                            <button onClick={() => navigate(`/chat/${bot.id}`)} className="primary-btn" style={{ flex: 1 }}>
+                                <MessageSquare size={18} style={{ marginRight: '8px' }} /> Chat
+                            </button>
+                            <button onClick={() => handleUnsubscribe(bot.id)} className="glass" style={{ padding: '0.8rem', borderRadius: '1rem', color: '#ef4444' }}>
+                                <UserMinus size={20} />
+                            </button>
+                        </div>
+                    </div>
+                ))}
+            </div>
 
-            {bots.length === 0 && !error ? (
-                <div className="glass" style={{ padding: '5rem', textAlign: 'center' }}>
-                    <Bot size={64} style={{ margin: '0 auto 1.5rem', opacity: 0.5 }} />
-                    <h2 style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>No bots found</h2>
-                    <p style={{ color: '#94a3b8', maxWidth: '400px', margin: '0 auto 2rem' }}>
-                        You haven't created or subscribed to any bots yet.
-                    </p>
-                    <button onClick={() => navigate('/public-bots')} className="secondary-btn">
-                        Explore Global Directory
-                    </button>
-                </div>
-            ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '2rem' }}>
-                    {bots.map((bot) => (
-                        <div key={bot.id} className="glass" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                                <div style={{
-                                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                    width: '50px', height: '50px', borderRadius: '1rem',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255, 255, 255, 0.1)'
-                                }}>
-                                    {/* FIXED WEBKIT STYLE KEY BELOW */}
-                                    <Bot size={28} style={{ WebkitTextFillColor: 'initial', color: '#60a5fa' }} />
-                                </div>
-                                <span className="badge-active">Active</span>
+            {/* --- CREATE BOT MODAL --- */}
+            {isModalOpen && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+                    background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(8px)',
+                    display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
+                }}>
+                    <div className="glass" style={{ width: '100%', maxWidth: '500px', padding: '3rem', borderRadius: '2.5rem', border: '1px solid rgba(255,255,255,0.1)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+                            <h2 style={{ color: 'white', fontSize: '1.8rem', fontWeight: 800 }}>Create New Entity</h2>
+                            <X size={24} style={{ color: '#64748b', cursor: 'pointer' }} onClick={() => setIsModalOpen(false)} />
+                        </div>
+
+                        <form onSubmit={handleCreateBot}>
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '0.5rem' }}>Bot Name</label>
+                                <input 
+                                    required
+                                    className="glass-input"
+                                    style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '1rem', borderRadius: '1rem', color: 'white' }}
+                                    placeholder="e.g. Cyber Oracle"
+                                    value={formData.name}
+                                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                />
                             </div>
 
-                            <div>
-                                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'white' }}>
-                                    {bot.name}
-                                </h3>
-                                <p style={{ color: '#94a3b8', fontSize: '0.875rem', lineHeight: '1.6', height: '3.2rem', overflow: 'hidden' }}>
-                                    {bot.description || 'No description provided.'}
-                                </p>
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ color: '#94a3b8', fontSize: '0.85rem', display: 'block', marginBottom: '0.5rem' }}>Personality & Directives</label>
+                                <textarea 
+                                    required
+                                    className="glass-input"
+                                    style={{ width: '100%', height: '120px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', padding: '1rem', borderRadius: '1rem', color: 'white', resize: 'none' }}
+                                    placeholder="Describe how this AI should behave..."
+                                    value={formData.personality}
+                                    onChange={(e) => setFormData({...formData, personality: e.target.value})}
+                                />
                             </div>
 
-                            <div style={{ display: 'flex', gap: '1rem', marginTop: 'auto' }}>
-                                <button
-                                    onClick={() => handleChat(bot.id)}
-                                    className="primary-btn"
-                                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-                                >
-                                    <MessageSquare size={18} />
-                                    Chat
-                                </button>
-                                <button
-                                    onClick={() => handleUnsubscribe(bot.id)}
-                                    className="icon-btn-danger"
-                                    title="Unsubscribe"
-                                    style={{
-                                        width: '45px', height: '45px', borderRadius: '0.75rem',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)', color: '#ef4444'
+                            <div style={{ display: 'flex', gap: '1rem', marginBottom: '2.5rem' }}>
+                                <div 
+                                    onClick={() => setFormData({...formData, is_public: true})}
+                                    style={{ 
+                                        flex: 1, padding: '1rem', borderRadius: '1rem', cursor: 'pointer', textAlign: 'center',
+                                        border: `1px solid ${formData.is_public ? '#60a5fa' : 'rgba(255,255,255,0.1)'}`,
+                                        background: formData.is_public ? 'rgba(96, 165, 250, 0.1)' : 'transparent'
                                     }}
                                 >
-                                    <UserMinus size={20} />
-                                </button>
+                                    <Globe size={18} style={{ color: formData.is_public ? '#60a5fa' : '#64748b', marginBottom: '5px' }} />
+                                    <div style={{ fontSize: '0.8rem', color: 'white' }}>Public</div>
+                                </div>
+                                <div 
+                                    onClick={() => setFormData({...formData, is_public: false})}
+                                    style={{ 
+                                        flex: 1, padding: '1rem', borderRadius: '1rem', cursor: 'pointer', textAlign: 'center',
+                                        border: `1px solid ${!formData.is_public ? '#60a5fa' : 'rgba(255,255,255,0.1)'}`,
+                                        background: !formData.is_public ? 'rgba(96, 165, 250, 0.1)' : 'transparent'
+                                    }}
+                                >
+                                    <Lock size={18} style={{ color: !formData.is_public ? '#60a5fa' : '#64748b', marginBottom: '5px' }} />
+                                    <div style={{ fontSize: '0.8rem', color: 'white' }}>Private</div>
+                                </div>
                             </div>
-                        </div>
-                    ))}
+
+                            <button type="submit" className="primary-btn" style={{ width: '100%', padding: '1.2rem', borderRadius: '1.2rem', display: 'flex', justifyContent: 'center', gap: '10px' }}>
+                                <Sparkles size={20} /> Initialize AI
+                            </button>
+                        </form>
+                    </div>
                 </div>
             )}
         </div>
